@@ -1,0 +1,16 @@
+{
+  "info": { "name": "Avaliação NoSQL", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }, { "key": "productId", "value": "" }],
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } },
+    { "name": "Criar produto", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Produto de Teste\",\n  \"descricao\": \"Produto fictício\",\n  \"preco\": 250,\n  \"estoque\": 10,\n  \"ativo\": true,\n  \"categoriaId\": \"ID_DE_CATEGORIA\",\n  \"tags\": [\"teste\"]\n}" }, "url": "{{baseUrl}}/api/products" } },
+    { "name": "Listar paginado", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?page=1&limit=5" } },
+    { "name": "Filtrar ativo e faixa", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?ativo=true&precoMin=100&precoMax=1000&estoqueMax=10" } },
+    { "name": "Regex segura", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?termo=notebook" } },
+    { "name": "Somente com descricao", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?somenteComDescricao=true" } },
+    { "name": "Buscar por ID", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/{{productId}}" } },
+    { "name": "Atualizar com set e inc", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"preco\": 950,\n  \"estoqueDelta\": -2,\n  \"descricao\": \"Descrição atualizada\"\n}" }, "url": "{{baseUrl}}/api/products/{{productId}}" } },
+    { "name": "Desativar", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/products/{{productId}}" } },
+    { "name": "Aggregation por categoria", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/stock-by-category" } }
+  ]
+}

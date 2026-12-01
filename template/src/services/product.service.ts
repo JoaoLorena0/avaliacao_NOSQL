@@ -1,34 +1,82 @@
 import mongoose, { FilterQuery } from 'mongoose';
 import { Product } from '../models/product.model';
 import { HttpError } from '../utils/http-error';
+import { parsePagination } from '../utils/pagination';
+import { buildProductFilter as bpFilter } from '../utils/query-builders';
 
-// TODO 2 – ALUNO: implementar criação e consulta por ID.
 export async function createProduct(data: Record<string, unknown>) {
-  throw new Error('TODO 2: implementar createProduct com Product.create().');
+  const allowed = ['nome', 'descricao', 'preco', 'estoque', 'ativo', 'categoriaId', 'tags'];
+  const clean = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.includes(key)));
+  return Product.create(clean);
 }
+
 export async function getProductById(id: string) {
-  throw new Error('TODO 2: validar ObjectId, consultar por ID e retornar 404 se ausente.');
+  if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'ID inválido.');
+  const product = await Product.findById(id).populate('categoriaId', 'nome descricao ativa');
+  if (!product) throw new HttpError(404, 'Produto não encontrado.');
+  return product;
 }
 
-// TODO 3 – ALUNO: construir filtro somente com parâmetros permitidos.
 export function buildProductFilter(query: Record<string, unknown>): FilterQuery<unknown> {
-  throw new Error('TODO 3: implementar filtros MongoDB permitidos.');
+  return bpFilter(query) as never;
 }
 
-// TODO 4 – ALUNO: implementar update com $set e $inc (quando estoqueDelta for informado).
 export async function updateProduct(id: string, data: Record<string, unknown>) {
-  throw new Error('TODO 4: usar findByIdAndUpdate com operadores explícitos e runValidators.');
+  if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'ID inválido.');
+  const $set: Record<string, unknown> = {};
+  for (const key of ['nome', 'descricao', 'preco', 'estoque', 'ativo', 'categoriaId', 'tags']) {
+    if (Object.prototype.hasOwnProperty.call(data, key)) $set[key] = data[key];
+  }
+  const $inc: Record<string, number> = {};
+  if (typeof data.estoqueDelta === 'number' && Number.isFinite(data.estoqueDelta)) {
+    $inc.estoque = data.estoqueDelta;
+  } else if (typeof data.estoqueDelta === 'string' && data.estoqueDelta.trim() !== '' && Number.isFinite(Number(data.estoqueDelta))) {
+    $inc.estoque = Number(data.estoqueDelta);
+  }
+
+  const update: Record<string, unknown> = {};
+  if (Object.keys($set).length) update.$set = $set;
+  if (Object.keys($inc).length) update.$inc = $inc;
+  const product = await Product.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+  if (!product) throw new HttpError(404, 'Produto não encontrado.');
+  return product;
 }
+
 export async function deleteProduct(id: string) {
-  throw new Error('TODO 4: implementar exclusão ou desativação do produto.');
+  if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'ID inválido.');
+  const product = await Product.findByIdAndUpdate(id, { $set: { ativo: false } }, { new: true });
+  if (!product) throw new HttpError(404, 'Produto não encontrado.');
+  return product;
 }
 
-// TODO 5 – ALUNO: implementar paginação, limit máximo 50 e ordenação estável.
 export async function listProducts(query: Record<string, unknown>) {
-  throw new Error('TODO 5: implementar filtro + skip + limit + metadados.');
+  const page = typeof query.page === 'string' ? query.page : undefined;
+  const limit = typeof query.limit === 'string' ? query.limit : undefined;
+  const pagination = parsePagination(page, limit);
+  const filter = buildProductFilter(query);
+  const [items, total] = await Promise.all([
+    Product.find(filter).sort({ _id: 1 }).skip(pagination.skip).limit(pagination.limit),
+    Product.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: pagination.page,
+      limit: pagination.limit,
+      total,
+      totalPages: Math.ceil(total / pagination.limit),
+    },
+  };
 }
 
-// TODO 6 – ALUNO: pipeline com $match, $group, $project e $sort.
 export async function stockByCategory() {
-  throw new Error('TODO 6: implementar aggregation pipeline.');
+  return Product.aggregate([
+    { $match: { ativo: true } },
+    { $group: { _id: '$categoriaId', totalEstoque: { $sum: '$estoque' }, totalProdutos: { $sum: 1 } } },
+    { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'categoria' } },
+    { $unwind: '$categoria' },
+    { $project: { _id: 0, categoriaId: '$_id', categoria: '$categoria.nome', totalEstoque: 1, totalProdutos: 1 } },
+    { $sort: { categoria: 1 } },
+  ]);
 }
