@@ -36,5 +36,16 @@ export function buildProductFilter(query: Record<string, unknown>) {
     filter.descricao = { $exists: query.somenteComDescricao === 'true' };
   }
 
+  if (query.modo === 'ou') {
+    const orConditions: Record<string, unknown>[] = [];
+    if (typeof filter.ativo === 'boolean') orConditions.push({ ativo: filter.ativo });
+    if (filter.preco) orConditions.push({ preco: filter.preco });
+    if (orConditions.length) {
+      delete filter.ativo;
+      delete filter.preco;
+      filter.$or = orConditions;
+    }
+  }
+
   return filter;
 }

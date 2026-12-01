@@ -1,7 +1,7 @@
 # Evidências do estudante
 
-Nome: João Paulo Lorena 
-Turma: 3º semestre 
+Nome: João Paulo Lorena
+Turma: 3º semestre
 Data: 2026-11-30
 
 Repositório: https://github.com/JoaoLorena0/avaliacao_NOSQL

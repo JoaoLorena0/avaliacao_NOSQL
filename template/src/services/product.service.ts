@@ -3,10 +3,14 @@ import { Product } from '../models/product.model';
 import { HttpError } from '../utils/http-error';
 import { parsePagination } from '../utils/pagination';
 import { buildProductFilter as bpFilter } from '../utils/query-builders';
+import { Category } from '../models/category.model';
 
 export async function createProduct(data: Record<string, unknown>) {
   const allowed = ['nome', 'descricao', 'preco', 'estoque', 'ativo', 'categoriaId', 'tags'];
   const clean = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.includes(key)));
+  if (!mongoose.isValidObjectId(clean.categoriaId as string)) throw new HttpError(400, 'categoriaId inválido.');
+  const category = await Category.findById(clean.categoriaId);
+  if (!category) throw new HttpError(404, 'Categoria não encontrada.');
   return Product.create(clean);
 }
 
@@ -73,10 +77,27 @@ export async function listProducts(query: Record<string, unknown>) {
 export async function stockByCategory() {
   return Product.aggregate([
     { $match: { ativo: true } },
-    { $group: { _id: '$categoriaId', totalEstoque: { $sum: '$estoque' }, totalProdutos: { $sum: 1 } } },
+    { $set: { valorEmEstoque: { $multiply: ['$preco', '$estoque'] } } },
+    {
+      $group: {
+        _id: '$categoriaId',
+        totalEstoque: { $sum: '$estoque' },
+        totalProdutos: { $sum: 1 },
+        valorTotalEstoque: { $sum: '$valorEmEstoque' },
+      },
+    },
     { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'categoria' } },
     { $unwind: '$categoria' },
-    { $project: { _id: 0, categoriaId: '$_id', categoria: '$categoria.nome', totalEstoque: 1, totalProdutos: 1 } },
+    {
+      $project: {
+        _id: 0,
+        categoriaId: '$_id',
+        categoria: '$categoria.nome',
+        totalEstoque: 1,
+        totalProdutos: 1,
+        valorTotalEstoque: 1,
+      },
+    },
     { $sort: { categoria: 1 } },
   ]);
 }
