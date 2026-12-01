@@ -27,5 +27,6 @@ const productSchema = new Schema(
 );
 
 productSchema.index({ categoriaId: 1, ativo: 1, preco: 1 });
+productSchema.index({ ativo: 1, preco: 1 });
 productSchema.index({ nome: 'text', descricao: 'text', tags: 'text' });
 export const Product = model('Product', productSchema);
